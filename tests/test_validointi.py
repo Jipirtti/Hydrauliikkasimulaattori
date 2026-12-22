@@ -162,6 +162,26 @@ def test_V14_painesaadetty_pumppu(sim):
     assert sim.call("q", "PRV1", "P") < 0.1, "V14: paineenrajoitusventtiilin ei pitäisi avautua"
 
 
+def test_V27_pumpun_akseliteho(sim, check):
+    """Akseliteho P = Δp·Qg / (600·ηhm) ja vääntö T = 9549·P / n, missä Qg = Q + vuoto on pumpun geometrinen tuotto.
+    Painesäädetty pumppu pienentää kierrostilavuuttaan säätöpaineessa, joten lepotilassa akseliteho on vain vuodon verran."""
+    def odotettu():
+        pp = sim.call("param", "P1")
+        dp = sim.call("p", "P1", "P") - sim.call("p", "P1", "S")
+        q_leak = pp["Vg"] * pp["n"] / 1000 * (1 - pp["etav"]) * dp / pp["pr"]
+        kw = dp * (-sim.call("q", "P1", "P") + q_leak) / 600 / pp["etahm"]
+        return kw, 9549 * kw / pp["n"]
+    sim.call("loadExample", "ex1"); sim.call("run", 3)
+    kw, nm = odotettu(); got = sim.call("pumpShaft", "P1")
+    check("V27a", "Vakiotilavuuspumpun akseliteho P = Δp·Qg / (600·ηhm)", got["kW"], kw, 0.01, "kW")
+    check("V27b", "Vakiotilavuuspumpun akselin vääntö T = 9549·P / n", got["Nm"], nm, 0.01, "Nm")
+    sim.call("setParam", "P1", "kind", "saato"); sim.call("setParam", "P1", "pc", 90); sim.call("run", 3)
+    kw, nm = odotettu(); got = sim.call("pumpShaft", "P1")
+    check("V27c", "Painesäädetyn pumpun akseliteho lepotilassa (vain vuoto)", got["kW"], kw, 0.03, "kW")
+    check("V27d", "Painesäädetyn pumpun akselin vääntö lepotilassa", got["Nm"], nm, 0.03, "Nm")
+    assert got["kW"] < 0.2, f"V27: painesäädetyn pumpun akseliteho lepotilassa {got['kW']:.2f} kW on liian suuri"
+
+
 # ---------------------------------------------------------------- numeriikka
 def test_V15_toistettavuus(sim):
     def ajo():

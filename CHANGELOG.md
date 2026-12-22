@@ -2,6 +2,8 @@
 
 ## Julkaisematon
 
+- Korjaus: painesäädetyn pumpun *Akselin ottoteho* ja *Akselin vääntö* laskettiin täydellä kierrostilavuudella, joten lepotilassa (tuotto 0 L/min) näkyi esimerkiksi 2,47 kW ja 16,2 Nm. Nyt arvot lasketaan hetkellisellä kierrostilavuudella: T = f·Vg·Δp / (20π·ηhm). Vakiotilavuuspumpun arvot eivät muutu. Simuloituihin paineisiin ja virtauksiin korjaus ei vaikuta. Uusi testi V27 ja testirajapinnan funktio `pumpShaft`.
+- Korjaus: kaksi saksankielisen käyttöliittymän tekstiä oli osittain englanniksi (kuristusventtiilin mitoitusapu, letkun virtausnopeuden varoitus).
 - Kopioi kuva: kuvan otsikko ja PNG-tiedoston nimi valitulla kielellä (aiemmin piirikaavion ja oskilloskoopin otsikko jäi suomeksi englannin- ja saksankielisessä kuvassa). Uusi testi KV10 tarkistaa, että jokaisen kaavion kuvassa on vain valitun kielen tekstejä.
 - Saksankielinen käyttöliittymä (FI | EN | DE -valitsin, `?lang=de`, selaimen kieli de). Termit tarkistettu saksalaisista standardeista ja alan termistöstä. Kielitestit tarkistavat, ettei saksankielisessä näkymässä ole kääntämättömiä rivejä.
 - Käyttöohje englanniksi (`docs/user-manual.md`) ja saksaksi (`docs/bedienungsanleitung.md`) omilla kuvakaappauksilla (`docs/kuvat/en/`, `docs/kuvat/de/`). `tools/rakenna_ohje.py` rakentaa kaikki kolme HTML-sivua, ja simulaattorin Käyttöohje-linkki avaa valitun kielen ohjeen.
