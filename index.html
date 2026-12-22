@@ -329,6 +329,12 @@ const qf=(c,pn)=>(c.q&&c.q[pn])||0;
 const cylA=c=>{const AA=Math.PI/4*(c.p.D/1000)**2;const AB=c.type==='cyl'?AA-Math.PI/4*(c.p.d/1000)**2:0;return[AA,AB];};
 const pumpQsum=()=>comps.filter(c=>c.type==='pump').reduce((s,c)=>s+c.p.Vg*c.p.n/1000*c.p.etav,0);
 const lossW=c=>c.pn.reduce((s,pn)=>s+np(c,pn)*qf(c,pn),0);
+/* Pumpun akseliteho ja -vääntö hetkellisellä kierrostilavuudella. Painesäädetty pumppu pienentää kierrostilavuuttaan säätöpaineessa
+   (kerroin f, sama kuin pumpun fl-funktiossa), joten akselin teho ja vääntö pienenevät samassa suhteessa:
+   T = f·Vg·Δp / (20π·ηhm), P = Δp·f·Vg·n / (600 000·ηhm). */
+function pumpShaft(c){const pP=np(c,'P'),pS=np(c,'S'),dp=Math.max(0,BAR(pP-pS));
+  const f=(c.p.kind==='saato'?sig((c.p.pc*1e5-2e5-pP)/1e5):1)*sig((pS+0.6e5)/0.08e5);
+  const Vg=c.p.Vg*f;return {f,Nm:Vg*dp/(20*Math.PI*c.p.etahm),kW:dp*Vg*c.st.nA/1000/600/c.p.etahm};}
 
 /* ---------- component types ---------- */
 const STD_D=[25,32,40,50,63,80,100,125,160,200,250];
@@ -370,10 +376,10 @@ pump:{name:c=>c.p.kind==='saato'?'Pumppu, painesäädetty':'Pumppu, vakiotilavuu
   hit:(c,lx)=>lx<-32?'motor':null,
   click:(c,h)=>{if(h==='motor'){c.st.on=!c.st.on;buildInsp();}},
   read:c=>c.st.on?`${nf(LPM(-qf(c,'P')),1)} L/min`:tr('pysäytetty','stopped','Stillstand'),
-  der:c=>{const dp=BAR(np(c,'P')-np(c,'S')),Q=LPM(-qf(c,'P')),Qth=c.p.Vg*c.p.n/1000;
+  der:c=>{const dp=BAR(np(c,'P')-np(c,'S')),Q=LPM(-qf(c,'P')),Qth=c.p.Vg*c.p.n/1000,sh=pumpShaft(c);
     return [['Teoreettinen tuotto',nf(Qth,1)+' L/min'],['Todellinen tuotto',nf(Q,1)+' L/min'],['Painetaso',nf(BAR(np(c,'P')),1)+' bar'],
-      ['Hydraulinen teho',nf(Math.max(0,dp)*Q/600,2)+' kW'],['Akselin ottoteho',nf(Math.max(0,dp)*Qth*(c.st.nA/c.p.n)/600/c.p.etahm,2)+' kW'],
-      ['Akselin vääntö',nf(c.p.Vg*Math.max(0,dp)/(20*Math.PI*c.p.etahm),1)+' Nm']];},
+      ['Hydraulinen teho',nf(Math.max(0,dp)*Q/600,2)+' kW'],['Akselin ottoteho',nf(sh.kW,2)+' kW'],
+      ['Akselin vääntö',nf(sh.Nm,1)+' Nm']];},
   help:c=>`<div class="fld"><span>${T('Tarvittava tuotto')}</span><span class="inp"><input type="number" data-h="Q" value="20" step="1"><em>L/min</em></span></div><div class="res" data-hres></div>`,
   helpCalc:(c,v)=>{const Vg=v.Q*1000/(c.p.n*c.p.etav);return {html:`Vg = Q·1000 / (n·ηv) = <b>${nf(Vg,1)} ${U('cm³/r')}</b>`,apply:{Vg:Math.round(Vg*10)/10},lab:`${tr('Käytä','Use','Übernehmen')} Vg = ${nf(Vg,1)} ${U('cm³/r')}`};}
 },
@@ -411,7 +417,7 @@ throttle:{name:()=>'Kuristusventtiili',px:'KV',bb:[-30,-14,30,14],
     ['Paine-ero A−B',nf(BAR(np(c,'A')-np(c,'B')),1)+' bar'],['Tehohäviö',nf(lossW(c)/1000,2)+' kW']],
   help:()=>`<div class="fld"><span>${T('Haluttu virtaus')}</span><span class="inp"><input type="number" data-h="Q" value="5" step="0.5"><em>L/min</em></span></div><div class="fld"><span>${T('Paine-ero')}</span><span class="inp"><input type="number" data-h="dp" value="20" step="1"><em>bar</em></span></div><div class="res" data-hres></div>`,
   helpCalc:(c,v)=>{const A=areaFor(v.Q,v.dp),o=100*A/areaFor(c.p.Qn,c.p.dpn);
-    return {html:tr(`Tarvittava aukko ${nf(A*1e6,2)} mm², eli avaus <b>${nf(o,0)} %</b>${o>100?' (venttiili liian pieni)':''}`,`Required orifice ${nf(A*1e6,2)} mm², i.e. opening <b>${nf(o,0)} %</b>${o>100?' (valve too small)':''}`,`Erforderlicher Drosselquerschnitt ${nf(A*1e6,2)} mm², d. h. Öffnung <b>${nf(o,0)} %</b>${o>100?' (valve too small)':''}`),apply:o<=100?{open:Math.round(o)}:null,lab:tr(`Käytä avausta ${nf(Math.min(o,100),0)} %`,`Use opening ${nf(Math.min(o,100),0)} %`,`Öffnung ${nf(Math.min(o,100),0)} % übernehmen`)};}
+    return {html:tr(`Tarvittava aukko ${nf(A*1e6,2)} mm², eli avaus <b>${nf(o,0)} %</b>${o>100?' (venttiili liian pieni)':''}`,`Required orifice ${nf(A*1e6,2)} mm², i.e. opening <b>${nf(o,0)} %</b>${o>100?' (valve too small)':''}`,`Erforderlicher Drosselquerschnitt ${nf(A*1e6,2)} mm², d. h. Öffnung <b>${nf(o,0)} %</b>${o>100?' (Ventil zu klein)':''}`),apply:o<=100?{open:Math.round(o)}:null,lab:tr(`Käytä avausta ${nf(Math.min(o,100),0)} %`,`Use opening ${nf(Math.min(o,100),0)} %`,`Öffnung ${nf(Math.min(o,100),0)} % übernehmen`)};}
 },
 owfc:{name:()=>'Vastusventtiili (kuristus + vasta)',px:'VKV',bb:[-40,-24,40,24],
   ports:[{n:'A',x:-40,y:0,d:[-1,0]},{n:'B',x:40,y:0,d:[1,0]}],
@@ -990,7 +996,7 @@ function updWarns(){
   {const fast=[];for(const w of wires){if(!Number.isFinite(w.f)||Math.abs(LPM(w.f))<0.05)continue;const I=hoseInfo(w);if(Math.abs(I.v)>I.rec[1]*1.02)fast.push({w,I});}
     if(fast.length){fast.sort((x,y)=>Math.abs(y.I.v)/y.I.rec[1]-Math.abs(x.I.v)/x.I.rec[1]);const {w,I}=fast[0],a=portByKey(w.a),b=portByKey(w.b),nm=`${a.c.label}.${a.n}–${b.c.label}.${b.n}`,more=fast.length-1;
       out.push([tr(`Letkun ${nm} virtausnopeus ${nf(Math.abs(I.v),1)} m/s ylittää suosituksen (${htName(I.t)} enintään ${nf(I.rec[1],1)} m/s). Suurenna sisähalkaisijaa.${more?` Myös ${more} muuta letkua.`:''}`,
-        `Flow velocity in hose ${nm} is ${nf(Math.abs(I.v),1)} m/s, above the recommendation (${htName(I.t)} up to ${nf(I.rec[1],1)} m/s). Increase the inner diameter.${more?` Also ${more} other hoses.`:''}`,`Die Strömungsgeschwindigkeit in Schlauch ${nm} beträgt ${nf(Math.abs(I.v),1)} m/s und liegt über der Empfehlung (${htName(I.t)} bis ${nf(I.rec[1],1)} m/s). Vergrößern Sie den Innendurchmesser.${more?` Also ${more} other hoses.`:''}`),'','letkunopeus']);}}
+        `Flow velocity in hose ${nm} is ${nf(Math.abs(I.v),1)} m/s, above the recommendation (${htName(I.t)} up to ${nf(I.rec[1],1)} m/s). Increase the inner diameter.${more?` Also ${more} other hoses.`:''}`,`Die Strömungsgeschwindigkeit in Schlauch ${nm} beträgt ${nf(Math.abs(I.v),1)} m/s und liegt über der Empfehlung (${htName(I.t)} bis ${nf(I.rec[1],1)} m/s). Vergrößern Sie den Innendurchmesser.${more?` Außerdem ${more} weitere Schläuche.`:''}`),'','letkunopeus']);}}
   if(M.nets.some(n=>n.cav))out.push([tr('Alipaine (kavitaatio) piirissä. Tarkista imu- ja paluulinjat tai kuorman jarrutus.','Vacuum (cavitation) in the circuit. Check the suction and return lines or how the load is braked.','Unterdruck (Kavitation) im Kreislauf. Prüfen Sie Saug- und Rücklaufleitungen oder wie die Last abgebremst wird.'),'','kavitaatio']);
   if(!hasPRV&&comps.some(c=>c.type==='pump'&&c.p.kind==='vakio')&&M.nets.some(n=>n.p>350e5))out.push([tr('Paine karkaa: vakiotilavuuspumppu tarvitsee paineenrajoitusventtiilin.','Pressure runaway: a fixed displacement pump needs a pressure relief valve.','Unbegrenzter Druckanstieg: Eine Konstantpumpe braucht ein Druckbegrenzungsventil.'),'','karkaa']);
   if(!comps.length)out.push([tr('Vedä komponentteja vasemmalta piirtoalustalle tai valitse esimerkkipiiri.','Drag components from the left onto the canvas or load an example circuit.','Ziehen Sie Bauteile von links auf die Zeichenfläche oder laden Sie eine Beispielschaltung.'),'info','tyhja']);
@@ -1486,6 +1492,7 @@ window.HydSim={redraw:()=>{drawScope();},
   areas:l=>{const[AA,AB]=cylA(byLabel(l));return {A_mm2:AA*1e6,Aring_mm2:AB*1e6};},
   forceKN:l=>{const c=byLabel(l);const[AA,AB]=cylA(c);return (np(c,'A')*AA-(c.type==='cyl'?np(c,'B')*AB:0))/1000;},
   torqueNm:l=>{const c=byLabel(l);return (np(c,'A')-np(c,'B'))*c.p.Vg*1e-6/(2*Math.PI)*c.p.etahm;},
+  pumpShaft:l=>pumpShaft(byLabel(l)),
   rpm:l=>byLabel(l).st.w*60/(2*Math.PI),
   warnings:()=>{updWarns();return [...document.querySelectorAll('#warns div')].map(d=>d.textContent);},
   numericError:()=>numErr,

@@ -36,6 +36,7 @@ Odotusarvot ovat esimerkkipiirien oletusparametreilla. Toleranssi on testin hyv�
 | V20 | Rinnakkaiset toimilaitteet | Esim. 6, moottorin kuorma 0 Nm ja 40 Nm | Kevyt moottori: n = (Q − vuoto)/Vg, sylinteri ei nouse. Raskas moottori: v = Q / A, moottori ei pyöri | 2160 r/min; 0,254 m/s | 3 % | Ei validoitu |
 | V21 | Virranjakoventtiili | Esim. 7, kela a | Q_A = r·Q_P, Q_B = (1 − r)·Q_P, v = Q_A / A | 21,5 + 21,5 L/min; 127 mm/s | 1–3 % | Ei validoitu |
 | V22 | Virranjakajan lähtö tukossa | Esim. 7, kela a, sylinteri päädyssä | Moottori pysähtyy, pumpun tuotto paineenrajoitukselle | 0 r/min | – | Ei validoitu |
+| V27 | Pumpun akseliteho ja vääntö | Esim. 1, lepotila; sitten pumppu painesäädetyksi, pc 90 bar | P = Δp·(Q + vuoto) / (600·ηhm), T = 9549·P / n | 2,77 kW / 18,2 Nm; painesäädettynä noin 0,05 kW | 1–3 % | Ei validoitu |
 
 ## A1. Letkut (automaattinen testi `tests/test_letku.py` + opettajan validointi)
 
